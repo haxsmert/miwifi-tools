@@ -1,6 +1,7 @@
 package miwifi
 
 import (
+	"encoding/json"
 	"fmt"
 	"io"
 	"net/http"
@@ -42,7 +43,18 @@ func extractStok(rawURL string) string {
 
 var keyRe = regexp.MustCompile(`key\s*[:=]\s*'([^']*)'`)
 var devIDRe = regexp.MustCompile(`deviceId\s*[:=]\s*'([^']*)'`)
-var authFailRe = regexp.MustCompile(`"code"\s*:\s*401`)
+
+// bodyIndicatesAuthFailure 仅检查响应顶层的 code 字段是否为 401(stok 失效)。
+// 用结构体解码,只读顶层 code,不会被嵌套对象里的 "code":401 误判。
+func bodyIndicatesAuthFailure(body []byte) bool {
+	var probe struct {
+		Code *int `json:"code"`
+	}
+	if err := json.Unmarshal(body, &probe); err != nil {
+		return false // 非 JSON 或无 code → 不视为失效信号
+	}
+	return probe.Code != nil && *probe.Code == 401
+}
 
 func extractLoginParams(html string) (key, mac string) {
 	if m := keyRe.FindStringSubmatch(html); len(m) == 2 {
@@ -144,8 +156,8 @@ func (c *Client) doGet(apiPath string) (body []byte, needRelogin bool, err error
 	if resp.StatusCode == http.StatusUnauthorized {
 		return body, true, nil
 	}
-	// MiWiFi 失效常返回 {"code":401,...}
-	if authFailRe.Match(body) {
+	// MiWiFi 失效常返回 {"code":401,...};只检查顶层 code,避免嵌套对象误判
+	if bodyIndicatesAuthFailure(body) {
 		return body, true, nil
 	}
 	return body, false, nil

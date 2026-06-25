@@ -63,3 +63,23 @@ func TestExtractLoginParams(t *testing.T) {
 		t.Fatalf("extractLoginParams = %q,%q want k1,M1", key, mac)
 	}
 }
+
+func TestBodyIndicatesAuthFailure(t *testing.T) {
+	cases := []struct {
+		name string
+		body string
+		want bool
+	}{
+		{"顶层401", `{"code":401,"msg":"x"}`, true},
+		{"带空格401", `{"code": 401}`, true},
+		{"嵌套401不误判", `{"code":0,"dev":[{"code":401}]}`, false},
+		{"code0", `{"code":0}`, false},
+		{"非JSON", `not json`, false},
+		{"无code字段", `{"dev":[]}`, false},
+	}
+	for _, c := range cases {
+		if got := bodyIndicatesAuthFailure([]byte(c.body)); got != c.want {
+			t.Errorf("%s: bodyIndicatesAuthFailure(%q) = %v, want %v", c.name, c.body, got, c.want)
+		}
+	}
+}

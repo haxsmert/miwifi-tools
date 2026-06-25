@@ -112,7 +112,9 @@ func (c *Collector) setError(err error) {
 	c.mu.Unlock()
 }
 
-// Run 阻塞轮询直至 ctx 取消;出错时指数退避(上限 30s)。
+// Run 阻塞轮询直至 ctx 取消;出错时指数退避(2× 封顶 30s,成功后归位)。
+// 注意:单次 Status() 失败最长阻塞约等于 miwifi.Client 的 HTTP 超时(默认 8s),
+// 故路由器断线时实际周期 ≈ max(HTTP超时, 退避等待),前几轮退避会被超时主导,这是预期行为。
 func (c *Collector) Run(ctx context.Context, nowFn func() int64) {
 	backoff := c.cfg.Interval
 	for {
