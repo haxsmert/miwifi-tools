@@ -2,13 +2,19 @@ package main
 
 import (
 	"bufio"
+	"context"
 	"encoding/json"
 	"flag"
 	"fmt"
 	"os"
+	"os/signal"
 	"strings"
+	"syscall"
+	"time"
 
+	"miwifi-tools/internal/collector"
 	"miwifi-tools/internal/miwifi"
+	"miwifi-tools/internal/store"
 )
 
 const version = "0.1.0-dev"
@@ -21,6 +27,11 @@ func main() {
 		dump        = flag.Bool("dump", false, "登录并打印一次快照后退出")
 		rawPath     = flag.String("raw", "", "调试:登录后透传请求该接口路径(如 misystem/status)并打印原始返回")
 	)
+	record := flag.Bool("record", false, "持续采集并记录到本地数据库")
+	dbPath := flag.String("db", "miwifi.db", "SQLite 数据库路径")
+	interval := flag.Duration("interval", 2*time.Second, "轮询间隔")
+	devInterval := flag.Duration("device-interval", 5*time.Second, "每设备持久化最小间隔")
+	retentionDays := flag.Int("retention-days", 7, "历史保留天数")
 	flag.Parse()
 
 	if *showVersion {
@@ -30,6 +41,10 @@ func main() {
 
 	if *dump || *rawPath != "" {
 		runDump(*ip, resolvePassword(*password), *rawPath)
+		return
+	}
+	if *record {
+		runRecord(*ip, resolvePassword(*password), *dbPath, *interval, *devInterval, *retentionDays)
 		return
 	}
 	fmt.Println("miwifi-dashboard", version, "- 用 --dump 打印快照,或 --record 记库(见后续任务)")
@@ -108,4 +123,66 @@ func withNames(devs []miwifi.DeviceMetric, names map[string]string) []map[string
 		})
 	}
 	return res
+}
+
+func runRecord(ip, password, dbPath string, interval, devInterval time.Duration, retentionDays int) {
+	base := ip
+	if !strings.HasPrefix(base, "http") {
+		base = "http://" + base
+	}
+	c := miwifi.NewClient(base)
+	if err := c.Login(password); err != nil {
+		fmt.Fprintln(os.Stderr, "登录失败:", err)
+		os.Exit(1)
+	}
+	fmt.Fprintln(os.Stderr, "登录成功 ✅,开始采集。Ctrl+C 停止。")
+
+	db, err := store.Open(dbPath)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "打开数据库失败:", err)
+		os.Exit(1)
+	}
+	defer db.Close()
+
+	col := collector.New(c, db, collector.Config{Interval: interval, DevicePersist: devInterval})
+
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+
+	// 保留清理:每小时删一次过期数据。
+	go func() {
+		t := time.NewTicker(time.Hour)
+		defer t.Stop()
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case <-t.C:
+				cutoff := time.Now().Unix() - int64(retentionDays)*86400
+				if n, err := db.Prune(cutoff); err == nil && n > 0 {
+					fmt.Fprintf(os.Stderr, "已清理 %d 条过期记录\n", n)
+				}
+			}
+		}
+	}()
+
+	// 每次成功采集打一行进度,方便真机观察。
+	go func() {
+		t := time.NewTicker(interval)
+		defer t.Stop()
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case <-t.C:
+				if s := col.Latest(); s != nil {
+					fmt.Fprintf(os.Stderr, "\rCPU %.0f%% 内存 %.0f%% WAN↓%d ↑%d B/s 设备 %d   ",
+						s.Router.CPUPct, s.Router.MemPct, s.Router.WANDown, s.Router.WANUp, len(s.Devices))
+				}
+			}
+		}
+	}()
+
+	col.Run(ctx, func() int64 { return time.Now().Unix() })
+	fmt.Fprintln(os.Stderr, "\n已停止。")
 }
