@@ -29,7 +29,7 @@ func TestParseStatus(t *testing.T) {
 	if r.MemTotal != 1048576 {
 		t.Errorf("MemTotal = %v, want 1048576", r.MemTotal)
 	}
-	wantMemUsed := int64(float64(r.MemTotal) * 0.42)
+	const wantMemUsed int64 = 440401 // 1048576 * 0.42 截断为整数
 	if r.MemUsed != wantMemUsed {
 		t.Errorf("MemUsed = %v, want %v", r.MemUsed, wantMemUsed)
 	}
