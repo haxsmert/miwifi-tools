@@ -90,6 +90,9 @@ func (s *Store) InsertDevices(ms []miwifi.DeviceMetric) error {
 }
 
 func (s *Store) UpsertDevices(infos []miwifi.DeviceInfo, ts int64) error {
+	if len(infos) == 0 {
+		return nil
+	}
 	tx, err := s.db.Begin()
 	if err != nil {
 		return err
