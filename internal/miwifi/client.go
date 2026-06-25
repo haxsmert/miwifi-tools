@@ -42,6 +42,7 @@ func extractStok(rawURL string) string {
 
 var keyRe = regexp.MustCompile(`key\s*[:=]\s*'([^']*)'`)
 var devIDRe = regexp.MustCompile(`deviceId\s*[:=]\s*'([^']*)'`)
+var authFailRe = regexp.MustCompile(`"code"\s*:\s*401`)
 
 func extractLoginParams(html string) (key, mac string) {
 	if m := keyRe.FindStringSubmatch(html); len(m) == 2 {
@@ -89,7 +90,10 @@ func (c *Client) Login(password string) error {
 		return err
 	}
 	defer resp.Body.Close()
-	body, _ := io.ReadAll(resp.Body)
+	body, err := io.ReadAll(resp.Body)
+	if err != nil {
+		return fmt.Errorf("读取登录响应失败: %w", err)
+	}
 
 	// 响应形如 {"code":0,"url":".../;stok=XXX/..."}
 	stok := extractStok(string(body))
@@ -115,9 +119,13 @@ func (c *Client) Get(apiPath string) ([]byte, error) {
 		if err := c.Login(c.password); err != nil {
 			return nil, fmt.Errorf("stok 失效后重登失败: %w", err)
 		}
-		body, _, err = c.doGet(apiPath)
+		var stillFailing bool
+		body, stillFailing, err = c.doGet(apiPath)
 		if err != nil {
 			return nil, err
+		}
+		if stillFailing {
+			return nil, fmt.Errorf("重登后仍认证失败: %s", string(body))
 		}
 	}
 	return body, nil
@@ -137,7 +145,7 @@ func (c *Client) doGet(apiPath string) (body []byte, needRelogin bool, err error
 		return body, true, nil
 	}
 	// MiWiFi 失效常返回 {"code":401,...}
-	if strings.Contains(string(body), `"code":401`) {
+	if authFailRe.Match(body) {
 		return body, true, nil
 	}
 	return body, false, nil
