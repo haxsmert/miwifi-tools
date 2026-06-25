@@ -45,7 +45,11 @@ func resolvePassword(flagPwd string) string {
 	}
 	fmt.Print("路由器管理密码: ")
 	r := bufio.NewReader(os.Stdin)
-	line, _ := r.ReadString('\n')
+	line, err := r.ReadString('\n')
+	if err != nil && line == "" {
+		fmt.Fprintln(os.Stderr, "读取密码失败:", err)
+		os.Exit(1)
+	}
 	return strings.TrimSpace(line)
 }
 
