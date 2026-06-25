@@ -3,3 +3,4 @@
 *.db
 *.db-journal
 /dist/
+.DS_Store
