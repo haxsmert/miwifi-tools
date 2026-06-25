@@ -8,6 +8,10 @@ import (
 	"miwifi-tools/internal/miwifi"
 )
 
+// Source 是采集数据来源(由 *miwifi.Client 满足)。
+// 契约:Status() 每次必须返回全新分配的 *Snapshot(及其 Devices 切片);
+// 采集器会就地往其中盖时间戳并经 Latest() 暴露给其他 goroutine,
+// 复用/共享同一对象会造成数据竞争。*miwifi.Client 经 ParseStatus 满足此契约。
 type Source interface {
 	Status() (*miwifi.Snapshot, error)
 	DeviceList() ([]miwifi.DeviceInfo, error)
@@ -75,7 +79,7 @@ func (c *Collector) PollOnce(now int64) error {
 	}
 
 	c.mu.Lock()
-	saveDevices := c.lastDeviceSave == 0 || now-c.lastDeviceSave >= int64(c.cfg.DevicePersist/time.Second)
+	saveDevices := c.lastDeviceSave == 0 || now-c.lastDeviceSave >= int64(c.cfg.DevicePersist.Seconds())
 	c.mu.Unlock()
 
 	if saveDevices {
@@ -84,7 +88,10 @@ func (c *Collector) PollOnce(now int64) error {
 			return err
 		}
 		if infos, derr := c.src.DeviceList(); derr == nil {
-			c.sink.UpsertDevices(infos, now)
+			if err := c.sink.UpsertDevices(infos, now); err != nil {
+				c.setError(err)
+				return err
+			}
 		}
 		c.mu.Lock()
 		c.lastDeviceSave = now
