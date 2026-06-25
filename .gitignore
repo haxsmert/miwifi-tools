@@ -1,0 +1,5 @@
+/miwifi-dashboard
+/miwifi-dashboard.exe
+*.db
+*.db-journal
+/dist/
