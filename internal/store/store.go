@@ -113,3 +113,17 @@ func (s *Store) UpsertDevices(infos []miwifi.DeviceInfo, ts int64) error {
 	}
 	return tx.Commit()
 }
+
+// Prune 删除 ts < before 的所有时序行,返回删除总行数。devices 表不清理(保留名称映射)。
+func (s *Store) Prune(before int64) (int64, error) {
+	var total int64
+	for _, tbl := range []string{"router_metrics", "device_metrics"} {
+		res, err := s.db.Exec("DELETE FROM "+tbl+" WHERE ts < ?", before)
+		if err != nil {
+			return total, err
+		}
+		n, _ := res.RowsAffected()
+		total += n
+	}
+	return total, nil
+}

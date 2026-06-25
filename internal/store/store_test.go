@@ -65,3 +65,24 @@ func TestUpsertDevices(t *testing.T) {
 		t.Fatalf("devices 行数 = %d, want 1(应更新)", n)
 	}
 }
+
+func TestPrune(t *testing.T) {
+	s := temp(t)
+	s.InsertRouter(miwifi.RouterMetrics{TS: 100})
+	s.InsertRouter(miwifi.RouterMetrics{TS: 5000})
+	s.InsertDevices([]miwifi.DeviceMetric{{TS: 100, MAC: "A"}, {TS: 5000, MAC: "A"}})
+
+	deleted, err := s.Prune(1000) // 删除 ts<1000 的
+	if err != nil {
+		t.Fatalf("Prune 失败: %v", err)
+	}
+	if deleted != 2 {
+		t.Fatalf("删除数 = %d, want 2", deleted)
+	}
+	if n := s.countRows(t, "router_metrics"); n != 1 {
+		t.Fatalf("router_metrics 剩 %d, want 1", n)
+	}
+	if n := s.countRows(t, "device_metrics"); n != 1 {
+		t.Fatalf("device_metrics 剩 %d, want 1", n)
+	}
+}
