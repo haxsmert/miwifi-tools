@@ -1,0 +1,14 @@
+{
+  "code": 0,
+  "upspeed": "102400",
+  "downspeed": "2048000",
+  "temperature": 52,
+  "upTime": "123456.78",
+  "cpu": { "core": 4, "load": 0.18 },
+  "mem": { "total": "1048576", "usage": 0.42 },
+  "count": { "all": 12, "online": 8 },
+  "dev": [
+    { "mac": "AA:BB:CC:DD:EE:01", "upspeed": "1024", "downspeed": "8192", "upload": "5000000", "download": "9000000", "online": "3600" },
+    { "mac": "AA:BB:CC:DD:EE:02", "upspeed": "0", "downspeed": "0", "upload": "100", "download": "200", "online": "60" }
+  ]
+}
