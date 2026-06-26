@@ -1,14 +1,13 @@
 {
   "code": 0,
-  "upspeed": "102400",
-  "downspeed": "2048000",
   "temperature": 52,
   "upTime": "123456.78",
-  "cpu": { "core": 4, "load": 0.18 },
-  "mem": { "total": "1048576", "usage": 0.42 },
-  "count": { "all": 12, "online": 8 },
+  "cpu": { "core": 4, "hz": "1000MHz", "load": 0.18 },
+  "mem": { "usage": 0.25, "total": "2GB", "hz": "3200MHz", "type": "DDR4" },
+  "wan": { "upspeed": "102400", "downspeed": "2048000", "upload": "1291994814", "download": "7131832507" },
+  "count": { "all": 73, "online": 8, "online_without_mash": 7 },
   "dev": [
-    { "mac": "AA:BB:CC:DD:EE:01", "upspeed": "1024", "downspeed": "8192", "upload": "5000000", "download": "9000000", "online": "3600" },
-    { "mac": "AA:BB:CC:DD:EE:02", "upspeed": "0", "downspeed": "0", "upload": "100", "download": "200", "online": "60" }
+    { "mac": "AA:BB:CC:DD:EE:01", "devname": "我的手机", "upspeed": "1024", "downspeed": "8192", "upload": "5000000", "download": "9000000", "online": "3600", "maxuploadspeed": "3585846", "maxdownloadspeed": "3295488" },
+    { "mac": "", "devname": "Others", "upspeed": 0, "downspeed": 0, "upload": 100, "download": 200, "online": "60" }
   ]
 }
